@@ -1,9 +1,7 @@
 const MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function getRmsPassword(): string {
-  const p1 = process.env.RMS_PASSWORD_P1 ?? "";
-  const p2 = process.env.RMS_PASSWORD_P2 ?? "";
-  return `${p1}$$${p2}`;
+  return process.env.RMS_PASSWORD ?? "";
 }
 
 export type KoenigMonthData = {
@@ -106,7 +104,6 @@ export function hasRmsConfig(): boolean {
     process.env.NEXT_PUBLIC_CONVEX_URL &&
     process.env.RMS_BASE_URL &&
     process.env.RMS_USERNAME &&
-    process.env.RMS_PASSWORD_P1 &&
-    process.env.RMS_PASSWORD_P2
+    process.env.RMS_PASSWORD
   );
 }
