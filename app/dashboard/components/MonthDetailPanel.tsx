@@ -231,7 +231,7 @@ export function MonthDetailPanel({ record, previousRecord, onClose }: MonthDetai
                     dataKey="value"
                     position="top"
                     style={{ fontSize: 10, fontWeight: 600, fill: "#374151" }}
-                    formatter={(v: number) => v.toLocaleString("en-IN")}
+                    formatter={(v) => Number(v).toLocaleString("en-IN")}
                   />
                 </Bar>
               </BarChart>
