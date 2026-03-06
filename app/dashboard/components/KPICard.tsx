@@ -75,27 +75,25 @@ export function KPICard({
       {/* Colored top accent */}
       <div className={`h-1 ${c.iconBg}`} />
 
-      <div className="p-5">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest">{label}</p>
-            {monthLabel && <p className="text-[10px] text-gray-400 mt-0.5">{monthLabel}</p>}
-          </div>
-          <div className={`w-10 h-10 ${c.iconBg} rounded-xl flex items-center justify-center text-white shadow-sm`}>
+      <div className="p-4">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{label}</p>
+          <div className={`w-8 h-8 ${c.iconBg} rounded-lg flex items-center justify-center text-white shadow-sm`}>
             {icon}
           </div>
         </div>
 
-        <div className="mt-3">
-          <span className="text-3xl font-bold text-gray-900">
+        <div className="mt-2">
+          <span className="text-2xl font-bold text-gray-900">
             {value !== null ? formatValue(value) : "—"}
           </span>
+          {monthLabel && <span className="ml-1.5 text-[10px] text-gray-400">{monthLabel}</span>}
         </div>
 
-        <div className="mt-3 flex items-center gap-2 pt-3 border-t border-gray-100">
+        <div className="mt-2 flex items-center gap-2 pt-2 border-t border-gray-100">
           {delta !== null ? (
             <span
-              className={`flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${
+              className={`flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded-full ${
                 isImprovement
                   ? "bg-emerald-50 text-emerald-700"
                   : isWorse
@@ -107,14 +105,14 @@ export function KPICard({
                   : "bg-gray-50 text-gray-500"
               }`}
             >
-              {isUp ? <TrendingUp className="h-3 w-3" /> : isDown ? <TrendingDown className="h-3 w-3" /> : null}
+              {isUp ? <TrendingUp className="h-2.5 w-2.5" /> : isDown ? <TrendingDown className="h-2.5 w-2.5" /> : null}
               {formatDelta(delta)} MoM
             </span>
           ) : (
-            <span className="text-xs text-gray-400">No prior data</span>
+            <span className="text-[11px] text-gray-400">No prior data</span>
           )}
           {previousValue !== null && (
-            <span className="text-xs text-gray-400">Prev: {formatValue(previousValue)}</span>
+            <span className="text-[11px] text-gray-400">Prev: {formatValue(previousValue)}</span>
           )}
         </div>
       </div>

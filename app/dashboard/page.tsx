@@ -173,7 +173,7 @@ export default function DashboardPage() {
         {/* Page body */}
         <main className="flex-1 p-6 space-y-6">
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-4 gap-4">
             <KPICard
               label="Total Attrition"
               value={currentRecord?.attrition_pct ?? null}
