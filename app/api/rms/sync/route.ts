@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ConvexHttpClient } from "convex/browser";
-import { api } from "@/convex/_generated/api";
 import { fetchKoenigData, hasRmsConfig } from "@/lib/rms";
+import { upsertFromRMS } from "@/lib/headcount-db";
 
 export async function POST(req: NextRequest) {
   if (!hasRmsConfig()) {
@@ -16,8 +15,7 @@ export async function POST(req: NextRequest) {
 
     const row = await fetchKoenigData(year, month);
 
-    const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
-    await convex.mutation(api.headcount.upsertFromRMS, {
+    await upsertFromRMS({
       year,
       month,
       opening_hc: row.Opening_Head_Count,

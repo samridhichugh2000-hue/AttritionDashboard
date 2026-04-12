@@ -1,6 +1,9 @@
 const MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function getRmsPassword(): string {
+  const p1 = process.env.RMS_PASSWORD_P1 ?? "";
+  const p2 = process.env.RMS_PASSWORD_P2 ?? "";
+  if (p1 || p2) return `${p1}$$${p2}`;
   return process.env.RMS_PASSWORD ?? "";
 }
 
@@ -101,9 +104,155 @@ export async function fetchKoenigData(year: number, month: number): Promise<Koen
 
 export function hasRmsConfig(): boolean {
   return !!(
-    process.env.NEXT_PUBLIC_CONVEX_URL &&
     process.env.RMS_BASE_URL &&
     process.env.RMS_USERNAME &&
-    process.env.RMS_PASSWORD
+    (process.env.RMS_PASSWORD_P1 || process.env.RMS_PASSWORD)
   );
+}
+
+// ─── Employee exits (apikey=31) ───────────────────────────────────────────────
+
+export type Department = "Sales" | "Training Delivery Inhouse" | "Other";
+
+export const SALES_DEPARTMENTS = new Set([
+  "Sales", "Corporate Sales", "Domestic Sales", "International Sales",
+  "Pre Sales", "Retail Sales", "Sales Coordinator",
+]);
+
+export function getDeptGroup(department: string): Department {
+  if (SALES_DEPARTMENTS.has(department)) return "Sales";
+  if (department === "Training Delivery Inhouse") return "Training Delivery Inhouse";
+  return "Other";
+}
+
+export interface EmployeeDirectoryRecord {
+  empCode: number;
+  name: string;
+  designation: string;
+  department: string;
+  doj: string;
+  dor: string;
+  lwd: string;
+  exitType: string;
+  paPipStatus: string;
+}
+
+export interface EmployeeExitRecord {
+  empCode: number;
+  name: string;
+  designation: string;
+  department: Department;
+  doj: string;
+  dor: string;
+  lwd: string;
+  exitType: string;
+  paPipStatus: string;
+}
+
+
+export async function fetchEmployeeExits(
+  year: number,
+  month: number
+): Promise<EmployeeExitRecord[]> {
+  const baseUrl = process.env.RMS_BASE_URL!;
+  const userName = process.env.ATTRITION_RMS_USERNAME ?? "Tanya";
+  const userPassword = process.env.ATTRITION_RMS_PASSWORD ?? "Tanya@123";
+  const userRole = process.env.ATTRITION_RMS_ROLE ?? "Attrition";
+
+  const tokenRes = await fetch(`${baseUrl}/api/Kites/Operator/GetToken`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userName, userPassword, userRole }),
+  });
+  const tokenData = await tokenRes.json();
+  if (tokenData.statuscode !== 200) {
+    throw new Error(`Auth failed (attrition): ${tokenData.message}`);
+  }
+  const { accessToken, deviceToken } = tokenData.content;
+
+  const url = new URL(`${baseUrl}/api/Kites/Operator/common`);
+  url.searchParams.set("apikey", "31");
+  url.searchParams.set("accessToken", accessToken);
+  url.searchParams.set("deviceToken", deviceToken);
+
+  const res = await fetch(url.toString(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      EmpCode: "",
+      PIPStatus: "",
+      ExitType: "",
+      Month: String(month),
+      Year: String(year),
+    }),
+  });
+
+  const json = await res.json();
+  if (json.statuscode !== 200) {
+    throw new Error(`Employee exits API failed: ${json.message}`);
+  }
+
+  const rows: any[] =
+    typeof json.content === "string" ? JSON.parse(json.content) : (json.content ?? []);
+
+  return rows.map((row: any) => ({
+    empCode: row["Emp Code"],
+    name: row["Name"] ?? "",
+    designation: row["Designation"] ?? "",
+    department: getDeptGroup(row["Department"] ?? ""),
+    doj: row["DOJ"] ?? "",
+    dor: row["DOR"] ?? "",
+    lwd: row["LWD"] ?? "",
+    exitType: row["Type of Exit"] ?? "",
+    paPipStatus: row["PA/PIP Status"] ?? "",
+  }));
+}
+
+export async function fetchAllEmployees(): Promise<EmployeeDirectoryRecord[]> {
+  const baseUrl = process.env.RMS_BASE_URL!;
+  const userName = process.env.ATTRITION_RMS_USERNAME ?? "Tanya";
+  const userPassword = process.env.ATTRITION_RMS_PASSWORD ?? "Tanya@123";
+  const userRole = process.env.ATTRITION_RMS_ROLE ?? "Attrition";
+
+  const tokenRes = await fetch(`${baseUrl}/api/Kites/Operator/GetToken`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userName, userPassword, userRole }),
+  });
+  const tokenData = await tokenRes.json();
+  if (tokenData.statuscode !== 200) {
+    throw new Error(`Auth failed (attrition): ${tokenData.message}`);
+  }
+  const { accessToken, deviceToken } = tokenData.content;
+
+  const url = new URL(`${baseUrl}/api/Kites/Operator/common`);
+  url.searchParams.set("apikey", "31");
+  url.searchParams.set("accessToken", accessToken);
+  url.searchParams.set("deviceToken", deviceToken);
+
+  const res = await fetch(url.toString(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ EmpCode: "", PIPStatus: "", ExitType: "", Month: "", Year: "" }),
+  });
+
+  const json = await res.json();
+  if (json.statuscode !== 200) {
+    throw new Error(`Employee directory API failed: ${json.message}`);
+  }
+
+  const rows: any[] =
+    typeof json.content === "string" ? JSON.parse(json.content) : (json.content ?? []);
+
+  return rows.map((row: any) => ({
+    empCode: row["Emp Code"],
+    name: row["Name"] ?? "",
+    designation: row["Designation"] ?? "",
+    department: row["Department"] ?? "",
+    doj: row["DOJ"] ?? "",
+    dor: row["DOR"] ?? "",
+    lwd: row["LWD"] ?? "",
+    exitType: row["Type of Exit"] ?? "",
+    paPipStatus: row["PA/PIP Status"] ?? "",
+  }));
 }

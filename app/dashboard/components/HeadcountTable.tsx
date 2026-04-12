@@ -1,14 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { Pencil, AlertTriangle } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { OverrideModal } from "./OverrideModal";
 import { MonthDetailPanel } from "./MonthDetailPanel";
-import { useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
 
 interface MonthRecord {
-  _id: string;
+  id: number;
   year: number;
   month: number;
   opening_hc: number;
@@ -52,10 +50,9 @@ type EditTarget = {
 };
 
 export function HeadcountTable({ data, allRecords }: HeadcountTableProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: "success" | "error" } | null>(null);
-  const overrideField = useMutation(api.headcount.overrideField);
 
   const showToast = (msg: string, type: "success" | "error" = "success") => {
     setToast({ msg, type });
@@ -64,14 +61,27 @@ export function HeadcountTable({ data, allRecords }: HeadcountTableProps) {
 
   const handleSave = async (newValue: number, overriddenBy: string) => {
     if (!editTarget) return;
-    await overrideField({
-      year: editTarget.year,
-      month: editTarget.month,
-      field_name: editTarget.fieldName as any,
-      new_value: newValue,
-      overridden_by: overriddenBy,
-    });
-    showToast("Override saved and cascade applied.");
+    try {
+      const res = await fetch("/api/headcount/override", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          year: editTarget.year,
+          month: editTarget.month,
+          field_name: editTarget.fieldName,
+          new_value: newValue,
+          overridden_by: overriddenBy,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        showToast(err.error ?? "Override failed", "error");
+      } else {
+        showToast("Override saved and cascade applied.");
+      }
+    } catch (e: any) {
+      showToast(e.message, "error");
+    }
   };
 
   const fmt = (n: number) => n.toLocaleString("en-IN");
@@ -137,30 +147,25 @@ export function HeadcountTable({ data, allRecords }: HeadcountTableProps) {
               </tr>
             ) : (
               data.map((row, idx) => {
-                const isOverridden = row.is_overridden;
-                const isSelected = selectedId === row._id;
+                const isSelected = selectedId === row.id;
                 const rowBg = isSelected
                   ? "bg-indigo-50 ring-1 ring-inset ring-indigo-200"
-                  : isOverridden
-                  ? "bg-amber-50 hover:bg-amber-100/70"
                   : idx % 2 === 0
                   ? "bg-white hover:bg-gray-50"
                   : "bg-gray-50/50 hover:bg-gray-100/70";
 
                 return (
-                  <React.Fragment key={row._id}>
+                  <React.Fragment key={row.id}>
                   <tr className={`transition-colors ${rowBg}`}>
                     <td
                       className={`sticky left-0 px-4 py-3 font-semibold text-sm cursor-pointer ${
                         isSelected
                           ? "bg-indigo-50 text-indigo-700"
-                          : isOverridden
-                          ? "bg-amber-50 text-gray-800"
                           : idx % 2 === 0
                           ? "bg-white text-gray-800"
                           : "bg-gray-50/50 text-gray-800"
                       }`}
-                      onClick={() => setSelectedId((prev) => (prev === row._id ? null : row._id))}
+                      onClick={() => setSelectedId((prev) => (prev === row.id ? null : row.id))}
                       title="Click to view month detail"
                     >
                       <span className={`flex items-center gap-1.5 ${isSelected ? "text-indigo-700" : ""}`}>
@@ -183,7 +188,7 @@ export function HeadcountTable({ data, allRecords }: HeadcountTableProps) {
                           })
                         }
                       >
-                        <span className={`${isOverridden ? "text-amber-700 font-semibold" : "text-gray-700"}`}>
+                        <span className="text-gray-700">
                           {fmt(row[key] as number)}
                         </span>
                         <Pencil className="absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 text-indigo-300 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -204,12 +209,7 @@ export function HeadcountTable({ data, allRecords }: HeadcountTableProps) {
                       </span>
                     </td>
 
-                    {/* Override indicator */}
-                    <td className="px-4 py-3 text-center">
-                      {isOverridden && (
-                        <AlertTriangle className="h-4 w-4 text-amber-500 inline-block" aria-label="Manual override" />
-                      )}
-                    </td>
+                    <td className="px-4 py-3" />
                   </tr>
 
                   {/* Inline detail panel row */}
@@ -220,7 +220,7 @@ export function HeadcountTable({ data, allRecords }: HeadcountTableProps) {
                           record={row}
                           previousRecord={(() => {
                             const source = allRecords ?? data;
-                            const i = source.findIndex((r) => r._id === row._id);
+                            const i = source.findIndex((r) => r.id === row.id);
                             return i > 0 ? source[i - 1] : null;
                           })()}
                           onClose={() => setSelectedId(null)}

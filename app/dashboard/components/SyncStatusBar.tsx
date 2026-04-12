@@ -7,6 +7,7 @@ import { format, subMonths } from "date-fns";
 interface SyncStatusBarProps {
   lastSyncedAt: number | null;
   autoSyncing?: boolean;
+  onSyncComplete?: () => void;
 }
 
 function formatSyncTime(ts: number | null) {
@@ -18,7 +19,7 @@ function formatSyncTime(ts: number | null) {
   return isToday ? `Today ${timeStr}` : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) + " " + timeStr;
 }
 
-export function SyncStatusBar({ lastSyncedAt, autoSyncing = false }: SyncStatusBarProps) {
+export function SyncStatusBar({ lastSyncedAt, autoSyncing = false, onSyncComplete }: SyncStatusBarProps) {
   const [syncing, setSyncing] = useState(false);
   const [bulkSyncing, setBulkSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +46,7 @@ export function SyncStatusBar({ lastSyncedAt, autoSyncing = false }: SyncStatusB
       });
       const data = await res.json();
       if (!res.ok) showMsg(data.error ?? "Sync failed", true);
-      else showMsg("Synced successfully.");
+      else { showMsg("Synced successfully."); onSyncComplete?.(); }
     } catch (e: any) {
       showMsg(e.message, true);
     } finally {
@@ -79,7 +80,7 @@ export function SyncStatusBar({ lastSyncedAt, autoSyncing = false }: SyncStatusB
         if (errCount > 0) {
           showMsg(`Synced ${syncCount} months. ${errCount} failed.`, true);
         } else {
-          showMsg(`${syncCount} months synced.`);
+          showMsg(`${syncCount} months synced.`); onSyncComplete?.();
         }
       }
     } catch (e: any) {

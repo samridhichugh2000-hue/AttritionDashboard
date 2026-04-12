@@ -1,18 +1,16 @@
 "use client";
 
-import { useQuery } from "convex/react";
-import { api } from "@/convex/_generated/api";
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { format, subMonths } from "date-fns";
 import {
   LayoutDashboard,
-  ClipboardList,
   Users,
   UserMinus,
   UserPlus,
   TrendingDown,
   BarChart2,
   ChevronRight,
+  Send,
 } from "lucide-react";
 
 import { KPICard } from "./components/KPICard";
@@ -20,20 +18,20 @@ import { SyncStatusBar } from "./components/SyncStatusBar";
 import { HeadcountTable } from "./components/HeadcountTable";
 import { AttritionTrendChart } from "./components/AttritionTrendChart";
 import { VoluntaryChart } from "./components/VoluntaryChart";
-import { AuditLogDrawer } from "./components/AuditLogDrawer";
 import { DateRangePicker } from "./components/DateRangePicker";
+import { EmployeeExitsSection } from "./components/EmployeeExitsSection";
+import { SendReportModal } from "./components/SendReportModal";
 
 const AUTO_SYNC_MONTHS_BACK = 12;
 
 const MONTH_NAMES = ["","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 export default function DashboardPage() {
-  const allRecords = useQuery(api.headcount.listAll);
-
+  const [allRecords, setAllRecords] = useState<any[] | undefined>(undefined);
   const [showAllTime, setShowAllTime] = useState(false);
-  const [auditOpen, setAuditOpen] = useState(false);
   const [autoSyncing, setAutoSyncing] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [showSendReport, setShowSendReport] = useState(false);
 
   const defaultEnd = format(new Date(), "yyyy-MM");
   const defaultStart = format(subMonths(new Date(), 11), "yyyy-MM");
@@ -41,6 +39,16 @@ export default function DashboardPage() {
   const [endMonth, setEndMonth] = useState(defaultEnd);
 
   const autoSyncRan = useRef(false);
+
+  const fetchRecords = useCallback(async () => {
+    const res = await fetch("/api/headcount");
+    const data = await res.json();
+    setAllRecords(Array.isArray(data) ? data : []);
+  }, []);
+
+  useEffect(() => {
+    fetchRecords();
+  }, [fetchRecords]);
 
   useEffect(() => {
     if (allRecords === undefined) return;
@@ -61,15 +69,18 @@ export default function DashboardPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fromYear, fromMonth, toYear, toMonth }),
-      }).finally(() => setAutoSyncing(false));
+      }).finally(() => {
+        setAutoSyncing(false);
+        fetchRecords();
+      });
     } else {
       fetch("/api/rms/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ year: toYear, month: toMonth }),
-      });
+      }).then(() => fetchRecords());
     }
-  }, [allRecords]);
+  }, [allRecords, fetchRecords]);
 
   const filteredRecords = useMemo(() => {
     if (!allRecords) return [];
@@ -88,7 +99,7 @@ export default function DashboardPage() {
 
   const lastSyncedAt = useMemo(() => {
     if (!allRecords || allRecords.length === 0) return null;
-    const timestamps = allRecords.map((r: any) => r.rms_synced_at).filter((t: any): t is number => t !== undefined);
+    const timestamps = allRecords.map((r: any) => r.rms_synced_at).filter((t: any): t is number => t !== null && t !== undefined);
     return timestamps.length > 0 ? Math.max(...timestamps) : null;
   }, [allRecords]);
 
@@ -127,12 +138,6 @@ export default function DashboardPage() {
             active
             collapsed={!sidebarOpen}
           />
-          <SidebarItem
-            icon={<ClipboardList className="h-4.5 w-4.5" />}
-            label="Audit Log"
-            collapsed={!sidebarOpen}
-            onClick={() => setAuditOpen(true)}
-          />
         </nav>
 
         {/* Footer */}
@@ -166,7 +171,20 @@ export default function DashboardPage() {
                 <span className="text-indigo-600 font-medium">Attrition Overview</span>
               </div>
             </div>
-            <SyncStatusBar lastSyncedAt={lastSyncedAt} autoSyncing={autoSyncing} />
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowSendReport(true)}
+                className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 transition-colors shadow-sm"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Send Report</span>
+              </button>
+              <SyncStatusBar
+                lastSyncedAt={lastSyncedAt}
+                autoSyncing={autoSyncing}
+                onSyncComplete={fetchRecords}
+              />
+            </div>
           </div>
         </header>
 
@@ -250,25 +268,22 @@ export default function DashboardPage() {
                       Click a month row to expand detail charts &bull; Click a value cell to override
                     </p>
                   </div>
-                  <span className="text-xs bg-amber-50 text-amber-700 border border-amber-200 rounded-md px-2 py-1">
-                    Amber rows = manual override
-                  </span>
                 </div>
                 <HeadcountTable
                   data={filteredRecords as any}
                   allRecords={allRecords as any}
                 />
               </div>
+
+              {/* Department-wise employee exits */}
+              <EmployeeExitsSection />
+
             </>
           )}
         </main>
       </div>
 
-      {/* Audit log */}
-      <AuditLogDrawer open={auditOpen} onClose={() => setAuditOpen(false)} />
-      {auditOpen && (
-        <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm" onClick={() => setAuditOpen(false)} />
-      )}
+      <SendReportModal open={showSendReport} onClose={() => setShowSendReport(false)} />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
-import { api } from "@/convex/_generated/api";
+import { useEffect, useState } from "react";
 import { X, ClipboardList } from "lucide-react";
 
 const MONTH_NAMES = [
@@ -24,7 +23,15 @@ interface AuditLogDrawerProps {
 }
 
 export function AuditLogDrawer({ open, onClose }: AuditLogDrawerProps) {
-  const logs = useQuery(api.auditLog.listAll);
+  const [logs, setLogs] = useState<any[] | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setLogs(null);
+    fetch("/api/audit-log")
+      .then((r) => r.json())
+      .then((data) => setLogs(Array.isArray(data) ? data : []));
+  }, [open]);
 
   return (
     <div
@@ -66,7 +73,7 @@ export function AuditLogDrawer({ open, onClose }: AuditLogDrawerProps) {
         ) : (
           <div className="divide-y divide-gray-100">
             {logs.map((log: any) => (
-              <div key={log._id} className="px-6 py-4 hover:bg-gray-50 transition-colors">
+              <div key={log.id} className="px-6 py-4 hover:bg-gray-50 transition-colors">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">

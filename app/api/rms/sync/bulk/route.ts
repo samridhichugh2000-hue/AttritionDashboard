@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ConvexHttpClient } from "convex/browser";
-import { api } from "@/convex/_generated/api";
 import { fetchKoenigData, hasRmsConfig } from "@/lib/rms";
+import { upsertFromRMS } from "@/lib/headcount-db";
 
 export async function POST(req: NextRequest) {
   if (!hasRmsConfig()) {
@@ -17,18 +16,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
     const synced: string[] = [];
     const errors: { month: string; error: string }[] = [];
 
-    let year = fromYear;
-    let month = fromMonth;
+    // Enforce minimum start date of Jan 2026
+    let year = fromYear < 2026 ? 2026 : fromYear;
+    let month = fromYear < 2026 ? 1 : (fromYear === 2026 && fromMonth < 1 ? 1 : fromMonth);
 
     while (year < toYear || (year === toYear && month <= toMonth)) {
       const label = `${year}-${String(month).padStart(2, "0")}`;
       try {
         const row = await fetchKoenigData(year, month);
-        await convex.mutation(api.headcount.upsertFromRMS, {
+        await upsertFromRMS({
           year,
           month,
           opening_hc: row.Opening_Head_Count,
